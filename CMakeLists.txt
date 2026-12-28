@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.20)
+project(wreckless_recomp C CXX)
+set(CMAKE_CXX_STANDARD 17)
+file(GLOB GEN CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/private/gen/*.c)
+add_library(game OBJECT ${GEN})
+target_include_directories(game PRIVATE runtime private/gen)
+# Precise floating point: the game's physics depend on x87/SSE results.
+target_compile_options(game PRIVATE /w /O2 /Ob1 /fp:precise /GS- /Gy)
+add_executable(wreckless runtime/main.cpp runtime/kernel.cpp runtime/iso.cpp runtime/gpu.cpp runtime/input.cpp runtime/settings.cpp runtime/title.cpp runtime/audio.cpp runtime/render.cpp runtime/cpu.c $<TARGET_OBJECTS:game>)
+target_include_directories(wreckless PRIVATE runtime)
+target_compile_definitions(wreckless PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_options(wreckless PRIVATE /MAP /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
+target_link_libraries(wreckless PRIVATE bcrypt winmm user32 gdi32 xinput d3d11 d3dcompiler dxgi)

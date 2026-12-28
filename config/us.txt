@@ -1,0 +1,58 @@
+# Functions in DSTEAL_US.xbe that the runtime implements natively: address name
+148618 hle_XInitDevices
+14861d hle_XGetDevices
+14863f hle_XGetDeviceChanges
+1497eb hle_XInputOpen
+149860 hle_XInputClose
+14986c hle_XInputGetCapabilities
+149a5e hle_XInputGetState
+149acf hle_XInputSetState
+# Non-local jumps, used by the image decoders to abandon a file they cannot read
+f0f38 @setjmp
+f0ebc hle_longjmp
+# Uploads the 3x256 byte gamma table to the video output
+ff634 hle_SetGammaRamp
+# C library memory copy (handles overlap), which uses computed jumps into its own body
+f02c0 hle_memmove
+
+# 60 pictures a second in missions. "address =value" replaces an instruction's constant, "address {code}" runs code before it.
+# Logic steps per picture, screen refreshes to wait for, and how lateness is carried over
+25309 {rt_picture(c);}
+2516d =g_pace
+25273 =g_wait
+25288 =g_late
+252ca {g_tick=1;}
+# The game does the following once per picture. It keeps doing it 30 times a second.
+# Fades, and the short countdown on the pause menu
+289fb {if(!g_tick) c->esi.d--;}
+25574 {if(!g_tick) M32(c->esi.d+0x1B8)++;}
+# End-of-mission sequences: they return 1 while unfinished
+2e2b0 {if(!g_tick){c->eax.b.l=1;c->esp.d+=4;return;}}
+2e310 {if(!g_tick){c->eax.b.l=1;c->esp.d+=4;return;}}
+2e3d0 {if(!g_tick){c->eax.b.l=1;c->esp.d+=4;return;}}
+# On-screen display animations and animated textures
+a3130 {if(!g_tick){c->esp.d+=4;return;}}
+6c130 {if(!g_tick){c->esp.d+=4;return;}}
+6c2a0 {if(!g_tick){c->esp.d+=4;return;}}
+# Scripted scenes: each update places the cars and then expects two logic steps (returns 1 while unfinished)
+27240 {if(!g_tick){c->eax.b.l=1;c->esp.d+=4;return;}}
+# Sparks that are shown for a single picture
+90e48 {if(rt_keep_once(c->esi.d)) goto L_90E4F;}
+
+# Display settings in the pause menu and the front end's menus. See runtime/settings.cpp.
+2d010 {rt_pause_table(c);}
+2d012 =0x1FE000
+2d01f {rt_pause_sub(c);}
+cca90 {rt_menu_list(c);}
+ccfc0 {rt_menu_pad(c);}
+ccc00 {if(rt_menu_enter(c)){c->esp.d+=8;return;}}
+2c480 {if(rt_menu_option(c)){c->esp.d+=4;return;}}
+aa46d {rt_front_input(c);}
+aa4a2 {rt_front_input(c);}
+df117 {rt_front_input(c);}
+a88c0 {rt_front_draw(c,0);}
+dd7f0 {rt_front_draw(c,1);}
+df1af {rt_title_place(c);}
+df1b9 {rt_title_done(c);}
+a6fc0 {if(rt_title_key(c)){c->esp.d+=8;return;}}
+dea36 {rt_title_accept(c);}

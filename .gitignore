@@ -1,0 +1,35 @@
+# Anything made from the disc stays out of the repository: translated code, game files, memory dumps, saves.
+/private/
+/build/
+/game/
+/save/
+*.iso
+*.xiso
+*.xbe
+*.xpr
+*.xsv
+*.zip
+*.exe
+*.dll
+*.obj
+*.map
+*.pdb
+
+# Written by the game or by its test switches
+shaders.bin
+settings.ini
+*.log
+*.raw
+*.wav
+*.bmp
+*.png
+/*.txt
+!/CMakeLists.txt
+!/requirements.txt
+ram.bin
+low.bin
+
+__pycache__/
+*.pyc
+.vs/
+.vscode/
