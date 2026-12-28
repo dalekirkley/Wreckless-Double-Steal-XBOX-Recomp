@@ -78,3 +78,10 @@ This is a fan project, not connected with or endorsed by the game's developers o
 
 Everything made from the disc is written to `private/` and `build/`, which git ignores. That includes the finished
 `wreckless.exe`, because it contains the translated game code: **don't share builds or upload them as releases.**
+
+## Licence
+
+The code written for this port is under the [MIT licence](LICENSE), and its copyright notice refers to that code only.
+
+*Wreckless* belongs to its copyright holders. This project claims no rights in the game, and the licence does not cover it or
+anything produced from the disc, such as the translated code and the finished `wreckless.exe`.
