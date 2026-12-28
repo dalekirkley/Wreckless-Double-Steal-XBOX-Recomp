@@ -36,6 +36,19 @@ static u32 pool_alloc(u32 n) {
     M32(a) = k; M32(a + 4) = n; memset(P(a + 16), 0, k - 16); return a + 16;
 }
 static void pool_free(u32 a) { if (!a) return; Lock l(M); g_poolfree[M32(a - 16)].push_back(a - 16); }
+// Critical sections. The game takes one for every small allocation, thousands of times at a change of scene, so taking and leaving a
+// free one must cost next to nothing: no lock of ours, and nobody is woken unless somebody waits.
+#pragma comment(lib, "synchronization.lib")
+static std::atomic<int> g_cswait;
+static void cs_enter(u32 s, u32 me) { // guest layout: +10 count of entries, from -1; +14 depth; +18 owner
+    volatile LONG *own = (volatile LONG *)P(s + 0x18); InterlockedIncrement((volatile LONG *)P(s + 0x10));
+    if (*own != (LONG)me) while (LONG o = InterlockedCompareExchange(own, me, 0)) { g_cswait++; WaitOnAddress(own, &o, 4, 20); g_cswait--; }
+    M32(s + 0x14)++;
+}
+static void cs_leave(u32 s) {
+    InterlockedDecrement((volatile LONG *)P(s + 0x10)); if (--M32(s + 0x14)) return;
+    InterlockedExchange((volatile LONG *)P(s + 0x18), 0); if (g_cswait) WakeByAddressAll(P(s + 0x18));
+}
 static u32 virt_alloc(u32 *base, u32 *size, u32 type) {
     Lock l(M); u32 b = *base, s = *size;
     if (b) { u32 e = (b + s + 4095) & ~4095u; b &= ~4095u; s = e - b; if (type & MEM_RESERVE) { b &= ~0xFFFFu; s = e - b; g_virt[b] = s; } }
@@ -253,8 +266,8 @@ static void exports() {
     X(246, ObReferenceObjectByHandle, 3, u32 h = ARG(0); Obj *o = h == 0xFFFFFFFE ? self(c)->obj : get(h); if (!o) return INVALID_HANDLE; M32(ARG(2)) = o->body; return OK;) X(250, ObfDereferenceObject, 0, return 0;)
     X(255, PsCreateSystemThreadEx, 10, u32 id; M32(ARG(0)) = spawn(ARG(9), ARG(5), ARG(6), ARG(2), ARG(3), ARG(7) & 255, &id); if (ARG(4)) M32(ARG(4)) = id; return OK;) X(258, PsTerminateSystemThread, 1, logf("thread exit %08x", ARG(0)); signal(self(c)->ethread, 1); ExitThread(0);)
     X(269, RtlCompareMemoryUlong, 3, u32 i = 0; for (; i + 4 <= ARG(1); i += 4) if (M32(ARG(0) + i) != ARG(2)) break; return i;)
-    X(277, RtlEnterCriticalSection, 1, Lock l(K); u32 s = ARG(0); u32 me = self(c)->ethread; while (M32(s + 0x18) && M32(s + 0x18) != me) CV.wait_for(l, std::chrono::milliseconds(20)); M32(s + 0x18) = me; M32(s + 0x14)++; M32(s + 0x10)++; return 0;)
-    X(294, RtlLeaveCriticalSection, 1, Lock l(K); u32 s = ARG(0); M32(s + 0x10)--; if (!--M32(s + 0x14)) { M32(s + 0x18) = 0; CV.notify_all(); } return 0;) X(291, RtlInitializeCriticalSection, 1, u32 s = ARG(0); memset(P(s), 0, 0x1C); M32(s + 0x10) = 0xFFFFFFFF; return 0;)
+    X(277, RtlEnterCriticalSection, 1, cs_enter(ARG(0), self(c)->ethread); return 0;)
+    X(294, RtlLeaveCriticalSection, 1, cs_leave(ARG(0)); return 0;) X(291, RtlInitializeCriticalSection, 1, u32 s = ARG(0); memset(P(s), 0, 0x1C); M32(s + 0x10) = 0xFFFFFFFF; return 0;)
     X(279, RtlEqualString, 3, std::string a = astr(ARG(0)); std::string b = astr(ARG(1)); return a.size() == b.size() && !(ARG(2) & 255 ? _stricmp(a.c_str(), b.c_str()) : a.compare(b));) X(289, RtlInitAnsiString, 2, u32 d = ARG(0); u32 s = ARG(1); u32 n = s ? (u32)strlen((char *)P(s)) : 0; M16(d) = (u16)n; M16(d + 2) = (u16)(s ? n + 1 : 0); M32(d + 4) = s; return 0;)
     X(301, RtlNtStatusToDosError, 1, switch (ARG(0)) { case OK: return 0; case NOT_FOUND: return 2; case NO_PATH: return 3; case DENIED: return 5; case INVALID_HANDLE: return 6; case NO_MEMORY_: return 8; case END_OF_FILE_: return 38; case NO_MORE: return 18; case PENDING: return 997; case INVALID_PARAM: return 87; case 0xC0000035: return 183; } return 317;)
     X(302, RtlRaiseException, 1, die(c, "guest exception %08x at %08x", M32(ARG(0)), M32(ARG(0) + 12));) X(312, RtlUnwind, 4, die(c, "RtlUnwind");)
