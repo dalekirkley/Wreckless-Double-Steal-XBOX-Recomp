@@ -28,6 +28,7 @@ A frame number counts pictures drawn since the start. Pictures come at 30 a seco
 |---|---|
 | `RT_SHOT=n` | save a screenshot every n frames |
 | `RT_DUMP=frame` | save that frame's render passes and list its draws |
+| `RT_WHEN=text` | wait until a log message with this text appears: `RT_DUMP` then counts from that frame, and `RT_SHOT` lasts 200 frames |
 | `RT_FRAME=frame` | write that frame's graphics commands to `frame.txt` |
 | `RT_WAV=1` | write the sound to `sound.raw` (48 kHz, 16-bit, stereo) |
 | `RT_VOICES=1` | write every playing voice, with its level, to `voices.txt` |
